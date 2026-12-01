@@ -1,0 +1,41 @@
+name: Mega Man 8 Recomp — Android shell APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - run: |
+          sdkmanager "platforms;android-35" \
+            "build-tools;35.0.0" \
+            "ndk;27.2.12479018" \
+            "cmake;3.22.1"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - run: bash scripts/prepare-upstream.sh
+      - run: |
+          mkdir -p third_party
+          git clone --depth 1 --branch release-3.4.10 \
+            https://github.com/libsdl-org/SDL.git third_party/SDL
+          test "$(git -C third_party/SDL rev-parse HEAD)" = \
+            "8e37db5e797b6167f3a00d697d816a684bd259c7"
+      - run: gradle -p android --no-daemon clean assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: megaman8-android-shell-armv7-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
